@@ -3,6 +3,13 @@
 This changelog follows the [Common Changelog](https://common-changelog.org/) style guide.
 The project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.2.0 - 2026-12-17
+
+### Added
+* Add parsing of lint rules.
+  These are Markdown files with YAML front matter to provide names / descriptions / example cases.
+  They are loaded recursively within a directory.
+
 ## 0.1.0 - 2026-12-17
 
 ### Added
