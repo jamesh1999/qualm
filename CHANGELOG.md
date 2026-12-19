@@ -3,6 +3,12 @@
 This changelog follows the [Common Changelog](https://common-changelog.org/) style guide.
 The project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.3.0 - 2026-12-19
+### Added
+* Add a dependency on `rig`.
+* Add a `rig` client which reads the configuration from the environment
+  and sends a one-shot prompt to the configured backend.
+
 ## 0.2.0 - 2026-12-17
 
 ### Added
