@@ -1,35 +1,9 @@
-use std::fs;
-use std::path::{Path, PathBuf};
+mod common;
 
+use std::collections::BTreeMap;
+
+use common::TempRulesDir;
 use qualm::rules::{Example, Rule, load_rules, parse_rule_file};
-
-struct TempRulesDir(PathBuf);
-
-impl TempRulesDir {
-    fn new(label: &str) -> Self {
-        let dir =
-            std::env::temp_dir().join(format!("qualm-rules-test-{label}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        TempRulesDir(dir)
-    }
-
-    fn path(&self) -> &Path {
-        &self.0
-    }
-
-    fn write(&self, relative: &str, content: &str) {
-        let path = self.0.join(relative);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, content).unwrap();
-    }
-}
-
-impl Drop for TempRulesDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
 
 fn minimal_rule(name: &str) -> String {
     format!("---\nname: {name}\npaths:\n  - '**/*.rs'\n---\n\n# {name}\n")
@@ -64,29 +38,28 @@ examples:
     );
 
     let rules = load_rules(dir.path()).await;
-    assert_eq!(
-        rules,
-        vec![Rule {
-            id: "my-rule".to_string(),
-            name: "My Rule".to_string(),
-            description: Some("A short summary.".to_string()),
-            paths: vec!["src/**".to_string(), "*.toml".to_string()],
-            enabled: false,
-            examples: Some(vec![
-                Example {
-                    name: "good".to_string(),
-                    violation: false,
-                    input: "let x = 1;\n".to_string(),
-                },
-                Example {
-                    name: "bad".to_string(),
-                    violation: true,
-                    input: "let y = 2;\n".to_string(),
-                },
-            ]),
-            prompt: "# My Rule".to_string(),
-        }]
-    );
+
+    let expected = Rule {
+        id: "my-rule".to_string(),
+        name: "My Rule".to_string(),
+        description: Some("A short summary.".to_string()),
+        paths: vec!["src/**".to_string(), "*.toml".to_string()],
+        enabled: false,
+        examples: Some(vec![
+            Example {
+                name: "good".to_string(),
+                violation: false,
+                input: "let x = 1;\n".to_string(),
+            },
+            Example {
+                name: "bad".to_string(),
+                violation: true,
+                input: "let y = 2;\n".to_string(),
+            },
+        ]),
+        prompt: "# My Rule".to_string(),
+    };
+    assert_eq!(rules, BTreeMap::from([("my-rule".to_string(), expected)]));
 }
 
 #[tokio::test]
@@ -96,14 +69,12 @@ async fn applies_defaults() {
 
     let rules = load_rules(dir.path()).await;
     assert_eq!(rules.len(), 1);
-
-    let rule = &rules[0];
-    assert_eq!(rule.id, "minimal");
-    assert_eq!(rule.name, "Minimal");
-    assert_eq!(rule.description, None);
-    assert!(rule.enabled);
-    assert_eq!(rule.examples, None);
-    assert_eq!(rule.prompt, "# Minimal");
+    assert_eq!(rules["minimal"].id, "minimal");
+    assert_eq!(rules["minimal"].name, "Minimal");
+    assert_eq!(rules["minimal"].description, None);
+    assert!(rules["minimal"].enabled);
+    assert_eq!(rules["minimal"].examples, None);
+    assert_eq!(rules["minimal"].prompt, "# Minimal");
 }
 
 #[tokio::test]
@@ -114,7 +85,7 @@ async fn finds_rules_recursively() {
     dir.write("other/sibling.md", &minimal_rule("Sibling"));
 
     let rules = load_rules(dir.path()).await;
-    let ids: Vec<&str> = rules.iter().map(|rule| rule.id.as_str()).collect();
+    let ids: Vec<&str> = rules.keys().map(String::as_str).collect();
     assert_eq!(ids, ["leaf", "root", "sibling"]);
 }
 
@@ -128,7 +99,7 @@ async fn ignores_non_markdown_files() {
 
     let rules = load_rules(dir.path()).await;
     assert_eq!(rules.len(), 1);
-    assert_eq!(rules[0].id, "rule");
+    assert_eq!(rules["rule"].id, "rule");
 }
 
 #[tokio::test]
@@ -141,7 +112,7 @@ async fn skips_unparseable_files() {
 
     let rules = load_rules(dir.path()).await;
     assert_eq!(rules.len(), 1);
-    assert_eq!(rules[0].id, "valid");
+    assert_eq!(rules["valid"].id, "valid");
 
     for broken in ["broken_yaml.md", "missing_fields.md", "no_front_matter.md"] {
         assert!(

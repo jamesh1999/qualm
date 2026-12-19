@@ -1,5 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::collections::BTreeMap;
+use std::path::{Component, Path, PathBuf};
 
+use globset::Glob;
 use gray_matter::Matter;
 use gray_matter::engine::YAML;
 use serde::Deserialize;
@@ -44,73 +46,35 @@ fn default_enabled() -> bool {
     true
 }
 
-/// Recursively loads every Markdown rule file under `dir`.
+/// Recursively loads every Markdown rule file under `dir`, keyed by rule id.
 ///
 /// Files which cannot be parsed are skipped and a warning is logged.
-pub async fn load_rules(dir: &Path) -> Vec<Rule> {
+pub async fn load_rules(dir: &Path) -> BTreeMap<String, Rule> {
     match fs::metadata(dir).await {
         Ok(metadata) if metadata.is_dir() => {}
         _ => {
             log::warn!("Rules directory not found: {}", dir.display());
-            return Vec::new();
+            return BTreeMap::new();
         }
     }
 
-    let mut rules = Vec::new();
-    for path in collect_markdown_files(dir).await {
+    let mut rules = BTreeMap::new();
+    for path in collect_files(&[dir.to_path_buf()])
+        .await
+        .into_iter()
+        .filter(|path| is_markdown(path))
+    {
         match parse_rule_file(&path).await {
-            Ok(rule) => rules.push(rule),
+            Ok(rule) => {
+                rules.insert(rule.id.clone(), rule);
+            }
             Err(err) => {
                 log::warn!("Could not parse rule file {}: {err}", path.display());
             }
         }
     }
 
-    rules.sort_by(|a, b| a.id.cmp(&b.id));
     rules
-}
-
-/// Recursively collects the paths of every Markdown file under `dir`.
-async fn collect_markdown_files(dir: &Path) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let mut stack = vec![dir.to_path_buf()];
-
-    while let Some(dir) = stack.pop() {
-        let mut entries = match fs::read_dir(&dir).await {
-            Ok(entries) => entries,
-            Err(err) => {
-                log::warn!(
-                    "Failed to search for rule files in {}: {err}",
-                    dir.display()
-                );
-                continue;
-            }
-        };
-
-        loop {
-            let entry = match entries.next_entry().await {
-                Ok(Some(entry)) => entry,
-                Ok(None) => break,
-                Err(err) => {
-                    log::warn!(
-                        "Failed to search for rule files in {}: {err}",
-                        dir.display()
-                    );
-                    break;
-                }
-            };
-
-            let path = entry.path();
-            match entry.file_type().await {
-                Ok(file_type) if file_type.is_dir() => stack.push(path),
-                Ok(file_type) if file_type.is_file() && is_markdown(&path) => found.push(path),
-                Ok(_) => {}
-                Err(err) => log::warn!("Failed to read {}: {err}", path.display()),
-            }
-        }
-    }
-
-    found
 }
 
 fn is_markdown(path: &Path) -> bool {
@@ -147,4 +111,91 @@ pub async fn parse_rule_file(
         examples: raw.examples,
         prompt: parsed.content.trim().to_string(),
     })
+}
+
+/// Recursively collects every file under the given directories, expanding
+/// plain file paths directly.
+pub async fn collect_files(paths: &[PathBuf]) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut stack = paths.to_vec();
+
+    while let Some(path) = stack.pop() {
+        let file_type = match fs::metadata(&path).await {
+            Ok(metadata) => metadata.file_type(),
+            Err(err) => {
+                log::warn!("Failed to read {}: {err}", path.display());
+                continue;
+            }
+        };
+
+        if file_type.is_dir() {
+            let mut entries = match fs::read_dir(&path).await {
+                Ok(entries) => entries,
+                Err(err) => {
+                    log::warn!("Failed to search for files in {}: {err}", path.display());
+                    continue;
+                }
+            };
+
+            loop {
+                let entry = match entries.next_entry().await {
+                    Ok(Some(entry)) => entry,
+                    Ok(None) => break,
+                    Err(err) => {
+                        log::warn!("Failed to search for files in {}: {err}", path.display());
+                        break;
+                    }
+                };
+
+                stack.push(entry.path());
+            }
+        } else {
+            found.push(path);
+        }
+    }
+
+    found.sort();
+    found
+}
+
+/// Matches the glob patterns of each enabled rule against the given files,
+/// producing a map from file path to the rules which apply to it.
+pub fn apply_rules<'a>(
+    rules: &'a BTreeMap<String, Rule>,
+    files: &[PathBuf],
+) -> BTreeMap<PathBuf, Vec<&'a Rule>> {
+    let mut globs = Vec::new();
+    for rule in rules.values().filter(|rule| rule.enabled) {
+        for path in &rule.paths {
+            match Glob::new(path) {
+                Ok(glob) => globs.push((glob.compile_matcher(), rule)),
+                Err(err) => {
+                    log::warn!("Invalid glob '{path}' in rule {}: {err}", rule.id);
+                }
+            }
+        }
+    }
+
+    let mut applicable = BTreeMap::new();
+    for file in files {
+        let file = normalise(file);
+        let matched = globs
+            .iter()
+            .filter(|(glob, _)| glob.is_match(&file))
+            .map(|(_, rule)| *rule)
+            .collect::<Vec<_>>();
+
+        if !matched.is_empty() {
+            applicable.insert(file, matched);
+        }
+    }
+
+    applicable
+}
+
+/// Normalises away leading `.` components so the paths can be glob matched.
+fn normalise(path: &Path) -> PathBuf {
+    path.components()
+        .skip_while(|component| matches!(component, Component::CurDir))
+        .collect()
 }

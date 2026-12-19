@@ -1,8 +1,8 @@
-use std::{error::Error, path::Path};
+use std::error::Error;
+use std::path::{Path, PathBuf};
 
-use qualm::{llm, rules::load_rules};
-use tokio::fs;
 use clap::{Parser, Subcommand};
+use qualm::rules::{apply_rules, collect_files, load_rules};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -14,24 +14,30 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    Check { files: Vec<String> },
+    Check { paths: Vec<PathBuf> },
     Eval,
     Version,
 }
 
-async fn check(_files: Vec<String>) -> Result<(), Box<dyn Error + Send + Sync>> {
-    let _rules = load_rules(Path::new("./rules")).await;
+async fn check(paths: Vec<PathBuf>) -> Result<(), Box<dyn Error + Send + Sync>> {
+    let rules = load_rules(Path::new("./rules")).await;
+    let files = collect_files(&paths).await;
+    let applicable = apply_rules(&rules, &files);
 
-    let prompt = fs::read_to_string("prompts/placeholder.md").await?;
-    let client = llm::Client::from_env()?;
-    let completion = client.complete(prompt.trim()).await?;
-    println!("{completion}");
+    for (file, rules) in applicable {
+        let rule_ids = rules
+            .iter()
+            .map(|rule| rule.id.as_str())
+            .collect::<Vec<_>>();
+        println!("{}: {}", file.display(), rule_ids.join(", "));
+    }
+
     Ok(())
 }
 
 async fn eval() -> Result<(), Box<dyn Error + Send + Sync>> {
     let rules = load_rules(Path::new("./rules")).await;
-    for rule in &rules {
+    for rule in rules.values() {
         println!("{}: {}", rule.id, rule.name);
     }
     Ok(())
@@ -47,9 +53,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Check { files } => check(files).await?,
+        Commands::Check { paths } => check(paths).await?,
         Commands::Eval => eval().await?,
-        Commands::Version  => println!("Qualm version {}", VERSION),
+        Commands::Version => println!("Qualm version {}", VERSION),
     }
 
     Ok(())
