@@ -3,6 +3,11 @@
 This changelog follows the [Common Changelog](https://common-changelog.org/) style guide.
 The project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.4.0 - 2026-12-19
+### Added
+* Add a dependency on `clap`.
+* Add a skeleton CLI with `version`, `check` and `eval` commands.
+
 ## 0.3.0 - 2026-12-19
 ### Added
 * Add a dependency on `rig`.
