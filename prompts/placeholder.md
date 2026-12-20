@@ -1,1 +1,0 @@
-Say hello from Qualm in one short sentence.

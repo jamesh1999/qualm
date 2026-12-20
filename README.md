@@ -66,4 +66,14 @@ This keeps changes confined to the sentences they alter, making reviews and merg
 
 TODO
 
+### Coverage
+
+Test coverage is measured with [cargo-llvm-cov](https://github.com/tisonku/cargo-llvm-cov):
+
+```
+rustup component add llvm-tools-preview
+cargo install cargo-llvm-cov
+cargo llvm-cov --summary-only
+```
+
 [![Common Changelog](https://common-changelog.org/badge.svg)](https://common-changelog.org)

@@ -1,8 +1,10 @@
 use std::env;
 
 use rig::{
-    client::{AgentClientExt, BearerAuth, ProviderClient},
-    completion::Prompt,
+    client::{BearerAuth, CompletionClient, ProviderClient},
+    completion::{
+        AssistantContent, CompletionError, CompletionModel, CompletionRequestBuilder, Message,
+    },
     providers::{anthropic, gemini, openai},
 };
 
@@ -57,17 +59,54 @@ impl Client {
         Ok(Self { provider, model })
     }
 
-    /// Generates a completion for `prompt` using the configured model.
+    /// Generates a completion for `prompt` under `system_prompt`, optionally
+    /// constraining the response with the JSON `schema`.
     pub async fn complete(
         &self,
+        system_prompt: &str,
         prompt: &str,
+        schema: Option<schemars::Schema>,
     ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
-        let builder = match &self.provider {
-            Provider::Gemini(client) => client.agent(&self.model),
-            Provider::Anthropic(client) => client.agent(&self.model),
-            Provider::OpenAiCompatible(client) => client.agent(&self.model),
-        };
-
-        builder.build().prompt(prompt).await.map_err(Into::into)
+        match &self.provider {
+            Provider::Gemini(client) => {
+                let model = client.completion_model(self.model.clone());
+                Ok(complete_with(model, system_prompt, prompt, schema).await?)
+            }
+            Provider::Anthropic(client) => {
+                // Anthropic requires max_tokens, but rig only ships limits for the
+                // models it knows; `with_model` falls back for anything else.
+                let model =
+                    anthropic::completion::CompletionModel::with_model(client.clone(), &self.model);
+                Ok(complete_with(model, system_prompt, prompt, schema).await?)
+            }
+            Provider::OpenAiCompatible(client) => {
+                let model = client.completion_model(self.model.clone());
+                Ok(complete_with(model, system_prompt, prompt, schema).await?)
+            }
+        }
     }
+}
+
+/// Sends the completion request built from `system_prompt`, `prompt` and the
+/// optional `schema` to the model, returning the text of its response.
+async fn complete_with<M: CompletionModel>(
+    model: M,
+    system_prompt: &str,
+    prompt: &str,
+    schema: Option<schemars::Schema>,
+) -> Result<String, CompletionError> {
+    let response = CompletionRequestBuilder::new(model, Message::user(prompt))
+        .message(Message::system(system_prompt))
+        .output_schema_opt(schema)
+        .send()
+        .await?;
+
+    response
+        .choice
+        .iter()
+        .find_map(|content| match content {
+            AssistantContent::Text(text) => Some(text.text().to_owned()),
+            _ => None,
+        })
+        .ok_or_else(|| CompletionError::ResponseError("The model returned no text".to_owned()))
 }
