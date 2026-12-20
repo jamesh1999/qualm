@@ -3,6 +3,14 @@
 This changelog follows the [Common Changelog](https://common-changelog.org/) style guide.
 The project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.1.0 - 2026-12-20
+
+### Changed
+* Make the `check` command report only the lines which actually violate a rule
+  and exit with status 1 when it finds any.
+* Make the `check` command default to the current directory when no paths are
+  given.
+
 ## 0.0.6 - 2026-12-19
 
 ### Added

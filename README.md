@@ -4,7 +4,12 @@ An LLM powered linter for rules which cannot be specified by conventional means.
 
 ## Usage
 
-TODO
+Qualm provides two commands:
+
+| Command | Description |
+| --- | --- |
+| `qualm check [paths]...` | Checks the given files and directories against the rules, printing each violation found. Defaults to the current directory. Exits with status 1 if there are any, and 0 otherwise. |
+| `qualm eval` | Placeholder... |
 
 ## Rules
 
@@ -64,13 +69,27 @@ This keeps changes confined to the sentences they alter, making reviews and merg
 
 ## Development
 
-TODO
+Build the project with:
+
+```sh
+cargo build
+```
+
+Logging is controlled with the `RUST_LOG` environment variable and defaults to
+the `warn` level.
+
+### Testing
+
+Run the test suite with:
+```sh
+cargo test
+```
 
 ### Coverage
 
 Test coverage is measured with [cargo-llvm-cov](https://github.com/tisonku/cargo-llvm-cov):
 
-```
+```sh
 rustup component add llvm-tools-preview
 cargo install cargo-llvm-cov
 cargo llvm-cov --summary-only

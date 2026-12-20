@@ -1,8 +1,9 @@
 [package]
 name = "qualm"
-version = "0.0.6"
+version = "0.1.0"
 edition = "2024"
 description = "An LLM powered linter for rules which cannot be specified by conventional means"
+license = "MIT"
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }

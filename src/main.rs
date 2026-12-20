@@ -7,9 +7,8 @@ use qualm::llm::Client;
 use qualm::rules::{apply_rules, collect_files, load_rules};
 use tokio::fs;
 
-const VERSION: &str = env!("CARGO_PKG_VERSION");
-
 #[derive(Parser)]
+#[command(version, about)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -19,32 +18,41 @@ struct Cli {
 enum Commands {
     Check { paths: Vec<PathBuf> },
     Eval,
-    Version,
 }
 
-async fn check(paths: Vec<PathBuf>) -> Result<(), Box<dyn Error + Send + Sync>> {
+async fn check(paths: Vec<PathBuf>) -> Result<usize, Box<dyn Error + Send + Sync>> {
+    let paths = if paths.is_empty() {
+        vec![PathBuf::from(".")]
+    } else {
+        paths
+    };
+
     let rules = load_rules(Path::new("./rules")).await;
     let files = collect_files(&paths).await;
     let applicable = apply_rules(&rules, &files);
     let prompts = load_prompts(Path::new("./prompts")).await?;
     let client = Client::from_env()?;
 
+    let mut violations = 0;
     for (file, rules) in applicable {
         let content = fs::read_to_string(&file).await?;
         for rule in rules {
             for violation in lint(&client, rule, &content, &prompts).await? {
+                if !violation.violation {
+                    continue;
+                }
                 println!(
-                    "{}:{}: {} (violation: {})",
+                    "{}:{}: {}",
                     file.display(),
                     violation.line,
-                    violation.reason,
-                    violation.violation
+                    violation.reason
                 );
+                violations += 1;
             }
         }
     }
 
-    Ok(())
+    Ok(violations)
 }
 
 async fn eval() -> Result<(), Box<dyn Error + Send + Sync>> {
@@ -65,9 +73,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Check { paths } => check(paths).await?,
+        Commands::Check { paths } => {
+            if check(paths).await? > 0 {
+                std::process::exit(1);
+            }
+        }
         Commands::Eval => eval().await?,
-        Commands::Version => println!("Qualm version {}", VERSION),
     }
 
     Ok(())
