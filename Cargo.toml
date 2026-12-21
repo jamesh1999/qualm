@@ -1,6 +1,6 @@
 [package]
 name = "qualm"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 description = "An LLM powered linter for rules which cannot be specified by conventional means"
 license = "MIT"
@@ -15,4 +15,5 @@ rig = "0.42.0"
 schemars = "1.2.3"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
+sha2 = "0.10"
 tokio = { version = "1.54.2", features = ["full"] }

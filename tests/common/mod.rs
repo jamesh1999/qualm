@@ -16,6 +16,7 @@ impl TempRulesDir {
         &self.0
     }
 
+    #[allow(dead_code)]
     pub fn write(&self, relative: &str, content: &str) {
         let path = self.0.join(relative);
         fs::create_dir_all(path.parent().unwrap()).unwrap();

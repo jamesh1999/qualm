@@ -1,9 +1,10 @@
 use std::path::Path;
 
 use schemars::{JsonSchema, schema_for};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tokio::fs;
 
+use crate::cache::Cache;
 use crate::llm::Client;
 use crate::rules::Rule;
 
@@ -33,7 +34,7 @@ async fn read_prompt(path: &Path) -> Result<String, Box<dyn std::error::Error + 
 ///
 /// The `reason` precedes the `violation` flag so the model must justify
 /// itself before reaching its verdict.
-#[derive(Debug, PartialEq, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Violation {
     pub line: usize,
     pub reason: String,
@@ -45,23 +46,39 @@ pub fn violation_schema() -> schemars::Schema {
     schema_for!(Vec<Violation>)
 }
 
-/// Checks the `content` of a file against `rule`, returning the violations
-/// the model reports.
+/// Checks the `content` of the `file` against `rule`, returning the
+/// violations the model reports.
+///
+/// Violations already cached for an unchanged file and prompt are returned
+/// rather than sent to the model again.
 pub async fn lint(
     client: &Client,
     rule: &Rule,
+    file: &Path,
     content: &str,
     prompts: &Prompts,
+    cache: &Cache,
 ) -> Result<Vec<Violation>, Box<dyn std::error::Error + Send + Sync>> {
-    let response = client
-        .complete(
-            &prompts.system,
-            &prompt(&prompts.completion, content, rule),
-            Some(violation_schema()),
-        )
-        .await?;
+    let prompt_text = prompt(&prompts.completion, content, rule);
 
-    Ok(parse_violations(&response)?)
+    if let Some(violations) = cache
+        .get(file, content, &prompts.system, &prompt_text)
+        .await
+    {
+        log::debug!("Reusing the cached violations of rule {}", rule.id);
+        return Ok(violations);
+    }
+
+    let response = client
+        .complete(&prompts.system, &prompt_text, Some(violation_schema()))
+        .await?;
+    let violations = parse_violations(&response)?;
+
+    cache
+        .set(file, content, &prompts.system, &prompt_text, &violations)
+        .await;
+
+    Ok(violations)
 }
 
 /// Builds the completion prompt by filling the `template` with the

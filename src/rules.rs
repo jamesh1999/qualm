@@ -8,7 +8,7 @@ use serde::Deserialize;
 use tokio::fs;
 
 /// A lint rule described by a Markdown file with YAML front matter.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub struct Rule {
     pub id: String,
     pub name: String,
@@ -20,7 +20,7 @@ pub struct Rule {
 }
 
 /// A positive or negative example showing how a rule applies.
-#[derive(Debug, PartialEq, Deserialize)]
+#[derive(Debug, PartialEq, Clone, Deserialize)]
 pub struct Example {
     pub name: String,
     pub violation: bool,

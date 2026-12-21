@@ -12,7 +12,7 @@ use rig::{
 const FALLBACK_API_KEY: &str = "dummy";
 
 /// The LLM provider backing a [`Client`].
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Provider {
     Gemini(gemini::Client),
     Anthropic(anthropic::Client),
@@ -20,7 +20,7 @@ pub enum Provider {
 }
 
 /// An LLM client configured from environment variables.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Client {
     provider: Provider,
     model: String,

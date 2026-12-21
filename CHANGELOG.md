@@ -3,6 +3,20 @@
 This changelog follows the [Common Changelog](https://common-changelog.org/) style guide.
 The project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.2.0 - 2026-12-21
+
+### Added
+
+- Add a dependency on `sha2`.
+- Cache violations under `qualm` in the XDG cache directory.
+  Each entry is named after the hash of the file and prompt which produced it.
+  When a cache entry exists, no new LLM call is made.
+
+### Changed
+
+- Parallelise LLM calls for `check`.
+  Concurrency can be configured using the `QUALM_MAX_CONCURRENCY` environment variable.
+
 ## 0.1.1 - 2026-12-21
 
 ### Added

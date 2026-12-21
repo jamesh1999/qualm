@@ -4892,7 +4892,7 @@ dependencies = [
 
 [[package]]
 name = "qualm"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "clap",
  "env_logger",
@@ -4903,6 +4903,7 @@ dependencies = [
  "schemars 1.2.3",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
 ]
 
