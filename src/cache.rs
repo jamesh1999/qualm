@@ -1,4 +1,3 @@
-use std::env;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -6,6 +5,7 @@ use sha2::{Digest, Sha256};
 use tokio::fs;
 
 use crate::lint::Violation;
+use crate::xdg::cache_dir;
 
 /// A cache of violation, stored under the XDG cache directory.
 #[derive(Debug, Clone)]
@@ -24,7 +24,7 @@ impl Cache {
     /// Opens the cache in the `qualm` folder of the XDG cache directory,
     /// which defaults to `~/.cache`, creating it when missing.
     pub async fn open() -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
-        Self::open_in(&xdg_cache_dir()?.join("qualm")).await
+        Self::open_in(&cache_dir()?).await
     }
 
     /// Opens the cache in `dir`, creating it when missing.
@@ -118,17 +118,4 @@ fn hash(text: &str) -> String {
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect()
-}
-
-/// Resolves the XDG cache directory, falling back to `~/.cache` when
-/// `XDG_CACHE_HOME` is unset.
-fn xdg_cache_dir() -> Result<PathBuf, Box<dyn std::error::Error + Send + Sync>> {
-    if let Ok(dir) = env::var("XDG_CACHE_HOME")
-        && !dir.is_empty()
-    {
-        return Ok(PathBuf::from(dir));
-    }
-
-    let home = env::var("HOME").map_err(|_| "neither `XDG_CACHE_HOME` nor `HOME` is set")?;
-    Ok(PathBuf::from(home).join(".cache"))
 }

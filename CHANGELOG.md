@@ -3,6 +3,13 @@
 This changelog follows the [Common Changelog](https://common-changelog.org/) style guide.
 The project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.3.1 - 2026-12-21
+
+### Changed
+
+- Read the rules from `~/.config/qualm/rules` as well as the local `rules` directory.
+- Read the prompts from `~/.config/qualm/prompts`.
+
 ## 0.3.0 - 2026-12-21
 
 ### Changed

@@ -1,9 +1,11 @@
 use std::env;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::Deserialize;
 use tokio::fs;
+
+use crate::xdg::config_dir;
 
 /// The name of the settings file within the configuration directory.
 const SETTINGS_FILE: &str = "qualm.json";
@@ -56,7 +58,7 @@ impl Settings {
     /// Loads the settings from the `qualm` folder of the XDG configuration
     /// directory, which defaults to `~/.config`.
     pub async fn load() -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
-        let path = xdg_config_dir()?.join("qualm").join(SETTINGS_FILE);
+        let path = config_dir()?.join(SETTINGS_FILE);
         Self::load_from(&path).await
     }
 
@@ -108,17 +110,4 @@ impl Backend {
             }
         }
     }
-}
-
-/// Resolves the XDG configuration directory, falling back to `~/.config` when
-/// `XDG_CONFIG_HOME` is unset.
-fn xdg_config_dir() -> Result<PathBuf, Box<dyn std::error::Error + Send + Sync>> {
-    if let Ok(dir) = env::var("XDG_CONFIG_HOME")
-        && !dir.is_empty()
-    {
-        return Ok(PathBuf::from(dir));
-    }
-
-    let home = env::var("HOME").map_err(|_| "neither `XDG_CONFIG_HOME` nor `HOME` is set")?;
-    Ok(PathBuf::from(home).join(".config"))
 }

@@ -8,6 +8,7 @@ use qualm::lint::{lint, load_prompts};
 use qualm::llm::Client;
 use qualm::rules::{apply_rules, collect_files, load_rules};
 use qualm::settings::Settings;
+use qualm::xdg::config_dir;
 use tokio::fs;
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
@@ -33,12 +34,15 @@ async fn check(paths: Vec<PathBuf>) -> Result<usize, Box<dyn Error + Send + Sync
     };
 
     let settings = Settings::load().await?;
-    let rules = load_rules(Path::new("./rules")).await;
-    let files = collect_files(&paths).await;
-    let applicable = apply_rules(&rules, &files);
-    let prompts = Arc::new(load_prompts(Path::new("./prompts")).await?);
+
+    let mut rules = load_rules(&config_dir()?.join("rules")).await;
+    rules.append(&mut load_rules(&Path::new("./rules")).await);
+    let prompts = Arc::new(load_prompts(&config_dir()?.join("prompts")).await?);
     let client = Client::from_backend(&settings.backend)?;
     let cache = Arc::new(Cache::open().await?);
+
+    let files = collect_files(&paths).await;
+    let applicable = apply_rules(&rules, &files);
     let semaphore = Arc::new(Semaphore::new(settings.max_concurrency));
 
     let mut completions = JoinSet::new();
