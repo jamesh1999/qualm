@@ -11,6 +11,41 @@ Qualm provides two commands:
 | `qualm check [paths]...` | Checks the given files and directories against the rules, printing each violation found. Defaults to the current directory. Exits with status 1 if there are any, and 0 otherwise. |
 | `qualm eval`             | Placeholder...                                                                                                                                                                     |
 
+## Configuration
+
+Qualm reads its settings from a JSON file in the `qualm` folder of the XDG configuration directory,
+which defaults to `~/.config/qualm/qualm.json`:
+
+```json
+{
+    "maxConcurrency": 4,
+    "backend": {
+        "type": "anthropic",
+        "model": "claude-haiku-5-5",
+        "apiKey": "sk-ant-..."
+    }
+}
+```
+
+| Field             | Type   | Required | Description                                                |
+| ----------------- | ------ | -------- | ---------------------------------------------------------- |
+| `maxConcurrency`  | number | no       | The number of completions to run in parallel. (Default: 4) |
+| `backend.type`    | string | yes      | The provider: `anthropic`, `gemini` or `openai`.           |
+| `backend.model`   | string | yes      | The model to query for completions.                        |
+| `backend.apiKey`  | string | no       | The provider API key.                                      |
+| `backend.baseUrl` | string | no       | The provider endpoint.                                     |
+
+The `openai` type covers an OpenAI server or an OpenAI-compatible one such as Ollama or vLLM,
+which `baseUrl` points at.
+The other types accept `baseUrl` too, for custom deployments.
+
+When `backend.apiKey` is unset it is inferred from the environment following the backend type:
+
+- `anthropic` - `ANTHROPIC_API_KEY`
+- `gemini` - `GEMINI_API_KEY`
+- `openai` - `OPENAI_API_KEY`
+  This keeps keys out of the settings file.
+
 ## Rules
 
 Lint rules are Markdown files with a YAML front matter block:

@@ -1,25 +1,22 @@
-use std::env;
-
 use rig::{
-    client::{BearerAuth, CompletionClient, ProviderClient},
+    client::{BearerAuth, CompletionClient},
     completion::{
         AssistantContent, CompletionError, CompletionModel, CompletionRequestBuilder, Message,
     },
     providers::{anthropic, gemini, openai},
 };
 
-/// Fallback API key for OpenAI-compatible servers which do not require authentication.
-const FALLBACK_API_KEY: &str = "dummy";
+use crate::settings::{Backend, BackendKind};
 
 /// The LLM provider backing a [`Client`].
 #[derive(Debug, Clone)]
 pub enum Provider {
     Gemini(gemini::Client),
     Anthropic(anthropic::Client),
-    OpenAiCompatible(openai::CompletionsClient),
+    OpenAi(openai::CompletionsClient),
 }
 
-/// An LLM client configured from environment variables.
+/// An LLM client
 #[derive(Debug, Clone)]
 pub struct Client {
     provider: Provider,
@@ -27,33 +24,36 @@ pub struct Client {
 }
 
 impl Client {
-    /// Creates a client from the process environment.
-    ///
-    /// The first provider whose environment variables are set is used, tried
-    /// in the order gemini, anthropic, then a custom OpenAI-compatible server.
-    pub fn from_env() -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
-        let model =
-            env::var("QUALM_MODEL").map_err(|_| "`QUALM_MODEL` must be set to the model to use")?;
+    /// Creates a client for the configured `backend`.
+    pub fn from_backend(
+        backend: &Backend,
+    ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        let model = backend.model.clone();
+        let api_key = backend.resolve_api_key()?;
 
-        let provider = if env::var("GEMINI_API_KEY").is_ok() {
-            Provider::Gemini(gemini::Client::from_env()?)
-        } else if env::var("ANTHROPIC_API_KEY").is_ok() {
-            Provider::Anthropic(anthropic::Client::from_env()?)
-        } else if let Ok(url) = env::var("QUALM_OPENAI_URL") {
-            let api_key =
-                env::var("QUALM_OPENAI_API_KEY").unwrap_or_else(|_| FALLBACK_API_KEY.to_owned());
-
-            Provider::OpenAiCompatible(
-                openai::CompletionsClient::builder()
-                    .api_key(BearerAuth::from(api_key))
-                    .base_url(url)
-                    .build()?,
-            )
-        } else {
-            return Err(
-                "no LLM provider configured, set GEMINI_API_KEY, ANTHROPIC_API_KEY or QUALM_OPENAI_URL"
-                    .into(),
-            );
+        let provider = match backend.kind {
+            BackendKind::Gemini => {
+                let mut builder = gemini::Client::builder().api_key(api_key);
+                if let Some(base_url) = &backend.base_url {
+                    builder = builder.base_url(base_url);
+                }
+                Provider::Gemini(builder.build()?)
+            }
+            BackendKind::Anthropic => {
+                let mut builder = anthropic::Client::builder().api_key(api_key);
+                if let Some(base_url) = &backend.base_url {
+                    builder = builder.base_url(base_url);
+                }
+                Provider::Anthropic(builder.build()?)
+            }
+            BackendKind::OpenAi => {
+                let mut builder =
+                    openai::CompletionsClient::builder().api_key(BearerAuth::from(api_key));
+                if let Some(base_url) = &backend.base_url {
+                    builder = builder.base_url(base_url);
+                }
+                Provider::OpenAi(builder.build()?)
+            }
         };
 
         Ok(Self { provider, model })
@@ -79,7 +79,7 @@ impl Client {
                     anthropic::completion::CompletionModel::with_model(client.clone(), &self.model);
                 Ok(complete_with(model, system_prompt, prompt, schema).await?)
             }
-            Provider::OpenAiCompatible(client) => {
+            Provider::OpenAi(client) => {
                 let model = client.completion_model(self.model.clone());
                 Ok(complete_with(model, system_prompt, prompt, schema).await?)
             }

@@ -1,4 +1,3 @@
-use std::env;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -8,13 +7,10 @@ use qualm::cache::Cache;
 use qualm::lint::{lint, load_prompts};
 use qualm::llm::Client;
 use qualm::rules::{apply_rules, collect_files, load_rules};
+use qualm::settings::Settings;
 use tokio::fs;
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
-
-/// The number of completions to run in parallel when `QUALM_MAX_CONCURRENCY`
-/// does not set one.
-const DEFAULT_CONCURRENCY: usize = 4;
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -29,16 +25,6 @@ enum Commands {
     Eval,
 }
 
-/// The maximum number of completions to run in parallel, taken from
-/// `QUALM_MAX_CONCURRENCY` and falling back to [`DEFAULT_CONCURRENCY`].
-fn max_concurrency() -> usize {
-    env::var("QUALM_MAX_CONCURRENCY")
-        .ok()
-        .and_then(|value| value.parse().ok())
-        .filter(|value| *value > 0)
-        .unwrap_or(DEFAULT_CONCURRENCY)
-}
-
 async fn check(paths: Vec<PathBuf>) -> Result<usize, Box<dyn Error + Send + Sync>> {
     let paths = if paths.is_empty() {
         vec![PathBuf::from(".")]
@@ -46,13 +32,14 @@ async fn check(paths: Vec<PathBuf>) -> Result<usize, Box<dyn Error + Send + Sync
         paths
     };
 
+    let settings = Settings::load().await?;
     let rules = load_rules(Path::new("./rules")).await;
     let files = collect_files(&paths).await;
     let applicable = apply_rules(&rules, &files);
     let prompts = Arc::new(load_prompts(Path::new("./prompts")).await?);
-    let client = Client::from_env()?;
+    let client = Client::from_backend(&settings.backend)?;
     let cache = Arc::new(Cache::open().await?);
-    let semaphore = Arc::new(Semaphore::new(max_concurrency()));
+    let semaphore = Arc::new(Semaphore::new(settings.max_concurrency));
 
     let mut completions = JoinSet::new();
     for (index, (file, rules)) in applicable.into_iter().enumerate() {

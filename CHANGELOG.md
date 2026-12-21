@@ -3,6 +3,14 @@
 This changelog follows the [Common Changelog](https://common-changelog.org/) style guide.
 The project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.3.0 - 2026-12-21
+
+### Changed
+
+- **Breaking:** Read the config from `~/.config/qualm/qualm.json` instead of the environment.
+  This configures the backend and the maximum concurrency and it must be provided.
+  The API keys can still be read from environment variables.
+
 ## 0.2.0 - 2026-12-21
 
 ### Added
