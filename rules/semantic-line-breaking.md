@@ -3,24 +3,24 @@ id: semantic-line-breaking
 name: Semantic line breaking
 description: Write one sentence per line in Markdown prose.
 paths:
-  - "**/*.md"
+    - "**/*.md"
 enabled: true
 examples:
-  - name: one sentence per line
-    violation: false
-    input: |
-      Qualm lints rules written in natural language.
-      Every sentence owns its line.
-  - name: mid-sentence wrapping
-    violation: true
-    input: |
-      Qualm lints rules written in
-      natural language.
-  - name: long sentence broken at a clause boundary
-    violation: false
-    input: |
-      Qualm checks each rule against every file its paths match,
-      so a single careless rule can misreport violations everywhere.
+    - name: one sentence per line
+      violation: false
+      input: |
+          Qualm lints rules written in natural language.
+          Every sentence owns its line.
+    - name: mid-sentence wrapping
+      violation: true
+      input: |
+          Qualm lints rules written in
+          natural language.
+    - name: long sentence broken at a clause boundary
+      violation: false
+      input: |
+          Qualm checks each rule against every file its paths match,
+          so a single careless rule can misreport violations everywhere.
 ---
 
 Write one sentence per line.
