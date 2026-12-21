@@ -84,6 +84,20 @@ fn yields_an_empty_map_when_nothing_matches() {
 }
 
 #[test]
+fn matches_absolute_paths_under_the_current_directory() {
+    let cwd = std::env::current_dir().unwrap();
+    let rules = BTreeMap::from([("source".to_string(), rule("source", &["src/**"], true))]);
+    let files = vec![cwd.join("src/main.rs")];
+
+    let applicable = apply_rules(&rules, &files);
+
+    assert_eq!(
+        idents(applicable[&PathBuf::from("src/main.rs")].clone()),
+        ["source"]
+    );
+}
+
+#[test]
 fn ignores_invalid_globs() {
     let rules = BTreeMap::from([
         ("broken".to_string(), rule("broken", &["**/*[.rs"], true)),

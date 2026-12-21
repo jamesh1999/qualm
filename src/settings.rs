@@ -5,7 +5,7 @@ use std::path::Path;
 use serde::Deserialize;
 use tokio::fs;
 
-use crate::xdg::config_dir;
+use crate::files::config_dir;
 
 /// The name of the settings file within the configuration directory.
 const SETTINGS_FILE: &str = "qualm.json";

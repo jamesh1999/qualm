@@ -4,8 +4,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tokio::fs;
 
+use crate::files::cache_dir;
 use crate::lint::Violation;
-use crate::xdg::cache_dir;
 
 /// A cache of violation, stored under the XDG cache directory.
 #[derive(Debug, Clone)]

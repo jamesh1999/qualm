@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::env;
 use std::path::{Component, Path, PathBuf};
 
 use globset::Glob;
@@ -6,6 +7,8 @@ use gray_matter::Matter;
 use gray_matter::engine::YAML;
 use serde::Deserialize;
 use tokio::fs;
+
+use crate::files::collect_all_files;
 
 /// A lint rule described by a Markdown file with YAML front matter.
 #[derive(Debug, PartialEq, Clone)]
@@ -59,7 +62,7 @@ pub async fn load_rules(dir: &Path) -> BTreeMap<String, Rule> {
     }
 
     let mut rules = BTreeMap::new();
-    for path in collect_files(&[dir.to_path_buf()])
+    for path in collect_all_files(&[dir.to_path_buf()])
         .await
         .into_iter()
         .filter(|path| is_markdown(path))
@@ -113,51 +116,6 @@ pub async fn parse_rule_file(
     })
 }
 
-/// Recursively collects every file under the given directories, expanding
-/// plain file paths directly.
-pub async fn collect_files(paths: &[PathBuf]) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let mut stack = paths.to_vec();
-
-    while let Some(path) = stack.pop() {
-        let file_type = match fs::metadata(&path).await {
-            Ok(metadata) => metadata.file_type(),
-            Err(err) => {
-                log::warn!("Failed to read {}: {err}", path.display());
-                continue;
-            }
-        };
-
-        if file_type.is_dir() {
-            let mut entries = match fs::read_dir(&path).await {
-                Ok(entries) => entries,
-                Err(err) => {
-                    log::warn!("Failed to search for files in {}: {err}", path.display());
-                    continue;
-                }
-            };
-
-            loop {
-                let entry = match entries.next_entry().await {
-                    Ok(Some(entry)) => entry,
-                    Ok(None) => break,
-                    Err(err) => {
-                        log::warn!("Failed to search for files in {}: {err}", path.display());
-                        break;
-                    }
-                };
-
-                stack.push(entry.path());
-            }
-        } else {
-            found.push(path);
-        }
-    }
-
-    found.sort();
-    found
-}
-
 /// Matches the glob patterns of each enabled rule against the given files,
 /// producing a map from file path to the rules which apply to it.
 pub fn apply_rules<'a>(
@@ -193,8 +151,17 @@ pub fn apply_rules<'a>(
     applicable
 }
 
-/// Normalises away leading `.` components so the paths can be glob matched.
+/// Normalises a collected path so it can be glob matched
+///
+/// An absolute path under the current directory is made relative to it,
+/// and leading `.` components are dropped.
 fn normalise(path: &Path) -> PathBuf {
+    let path = env::current_dir()
+        .ok()
+        .and_then(|cwd| path.strip_prefix(cwd).ok())
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| path.to_path_buf());
+
     path.components()
         .skip_while(|component| matches!(component, Component::CurDir))
         .collect()

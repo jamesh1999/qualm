@@ -3,6 +3,18 @@
 This changelog follows the [Common Changelog](https://common-changelog.org/) style guide.
 The project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.4.0 - 2026-12-21
+
+### Added
+
+- Add a dependency on `ignore`.
+
+### Changed
+
+- Read and respect a `.qualmignore` file when collecting files.
+- Respect `.gitignore` when collecting files within a Git repository,
+  along with git's global excludes file and `.git/info/exclude`.
+
 ## 0.3.1 - 2026-12-21
 
 ### Changed

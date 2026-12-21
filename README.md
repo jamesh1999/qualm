@@ -46,9 +46,23 @@ When `backend.apiKey` is unset it is inferred from the environment following the
 - `openai` - `OPENAI_API_KEY`
   This keeps keys out of the settings file.
 
-## Rules
+### Ignoring files
 
-Lint rules are Markdown files with a YAML front matter block:
+Qualm collects the files to check in much the same way Git does:
+
+- `.gitignore` files are respected within a Git repository,
+  along with git's global excludes file and `.git/info/exclude`.
+- A `.qualmignore` file uses the same syntax as `.gitignore` and takes
+  precedence over all other ignore files.
+  It is respected whether or not a repository is present.
+- Hidden files and directories are never collected.
+- Symlinks are resolved to the object they point to,
+  and symlinked directories are not descended into, as with git.
+
+### Rules
+
+Lint rules are read from `~/.config/qualm/rules` or a `rules` directory in the current directory.
+They are Markdown files with a YAML front matter block:
 
 | Field         | Type          | Required | Description                                                                   |
 | ------------- | ------------- | -------- | ----------------------------------------------------------------------------- |

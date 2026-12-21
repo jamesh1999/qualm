@@ -1,6 +1,6 @@
 [package]
 name = "qualm"
-version = "0.3.1"
+version = "0.4.0"
 edition = "2024"
 description = "An LLM powered linter for rules which cannot be specified by conventional means"
 license = "MIT"
@@ -10,6 +10,7 @@ clap = { version = "4.6.10", features = ["derive"] }
 env_logger = "0.11.13"
 globset = "0.4.22"
 gray_matter = "0.3.2"
+ignore = "0.4.35"
 log = "0.4.35"
 rig = "0.42.0"
 schemars = "1.2.3"
