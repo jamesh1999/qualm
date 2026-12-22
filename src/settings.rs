@@ -43,6 +43,9 @@ pub struct Backend {
     /// The base URL of the provider, for custom deployments in particular.
     #[serde(default)]
     pub base_url: Option<String>,
+    /// The maximum number of output tokens to request for a completion.
+    #[serde(default)]
+    pub max_tokens: Option<u64>,
 }
 
 /// The kind of provider behind a [`Backend`].
@@ -81,6 +84,10 @@ impl Settings {
 
         if settings.max_concurrency == 0 {
             return Err("`maxConcurrency` must be at least 1".into());
+        }
+
+        if settings.backend.max_tokens == Some(0) {
+            return Err("`maxTokens` must be at least 1".into());
         }
 
         Ok(settings)

@@ -6,10 +6,10 @@ An LLM powered linter for rules which cannot be specified by conventional means.
 
 Qualm provides two commands:
 
-| Command                  | Description                                                                                                                                                                      |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `qualm check [paths]...` | Checks the given files and directories against the rules, printing each violation found. Defaults to the repository root. Exits with status 1 if there are any, and 0 otherwise. |
-| `qualm eval`             | Placeholder...                                                                                                                                                                   |
+| Command                  | Description                                                                                                                                                                             |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `qualm check [paths]...` | Checks the given files and directories against the rules, printing each violation found. Defaults to the repository root. Exits with non-zero status if there are any, and 0 otherwise. |
+| `qualm eval`             | Placeholder...                                                                                                                                                                          |
 
 ## Configuration
 
@@ -27,13 +27,14 @@ which defaults to `~/.config/qualm/qualm.json`:
 }
 ```
 
-| Field             | Type   | Required | Description                                                |
-| ----------------- | ------ | -------- | ---------------------------------------------------------- |
-| `maxConcurrency`  | number | no       | The number of completions to run in parallel. (Default: 4) |
-| `backend.type`    | string | yes      | The provider: `anthropic`, `gemini` or `openai`.           |
-| `backend.model`   | string | yes      | The model to query for completions.                        |
-| `backend.apiKey`  | string | no       | The provider API key.                                      |
-| `backend.baseUrl` | string | no       | The provider endpoint.                                     |
+| Field               | Type   | Required | Description                                                |
+| ------------------- | ------ | -------- | ---------------------------------------------------------- |
+| `maxConcurrency`    | number | no       | The number of completions to run in parallel. (Default: 4) |
+| `backend.type`      | string | yes      | The provider: `anthropic`, `gemini` or `openai`.           |
+| `backend.model`     | string | yes      | The model to query for completions.                        |
+| `backend.apiKey`    | string | no       | The provider API key.                                      |
+| `backend.baseUrl`   | string | no       | The provider endpoint.                                     |
+| `backend.maxTokens` | number | no       | The maximum number of output tokens of a completion.       |
 
 The `openai` type covers an OpenAI server or an OpenAI-compatible one such as Ollama or vLLM,
 which `baseUrl` points at.

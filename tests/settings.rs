@@ -15,7 +15,8 @@ const FULL_SETTINGS: &str = r#"{
         "type": "anthropic",
         "model": "claude-haiku-5-5",
         "apiKey": "from-config",
-        "baseUrl": "https://example.com"
+        "baseUrl": "https://example.com",
+        "maxTokens": 4096
     }
 }"#;
 
@@ -72,6 +73,7 @@ fn parses_the_settings_file() {
         settings.backend.base_url.as_deref(),
         Some("https://example.com")
     );
+    assert_eq!(settings.backend.max_tokens, Some(4096));
 }
 
 #[test]
@@ -122,6 +124,21 @@ async fn rejects_a_zero_max_concurrency() {
         .unwrap_err()
         .to_string();
     assert!(err.contains("maxConcurrency"));
+}
+
+#[tokio::test]
+async fn rejects_a_zero_max_tokens() {
+    let dir = TempRulesDir::new("settings-zero-tokens");
+    dir.write(
+        "qualm.json",
+        r#"{"backend": {"type": "gemini", "model": "m", "maxTokens": 0}}"#,
+    );
+
+    let err = Settings::load_from(&dir.path().join("qualm.json"))
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("maxTokens"));
 }
 
 #[tokio::test]

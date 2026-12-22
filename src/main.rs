@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use clap::{Parser, Subcommand};
 use qualm::cache::Cache;
+use qualm::exit::ExitCode;
 use qualm::files::{collect_tracked_files, config_dir, project_rules_dir, repo_root};
 use qualm::lint::{lint, load_prompts};
 use qualm::llm::Client;
@@ -26,7 +27,8 @@ enum Commands {
     Eval,
 }
 
-async fn check(paths: Vec<PathBuf>) -> Result<usize, Box<dyn Error + Send + Sync>> {
+/// Checks the given files and directories
+async fn check(paths: Vec<PathBuf>) -> Result<ExitCode, Box<dyn Error + Send + Sync>> {
     let paths = if paths.is_empty() {
         vec![repo_root()]
     } else {
@@ -77,22 +79,38 @@ async fn check(paths: Vec<PathBuf>) -> Result<usize, Box<dyn Error + Send + Sync
     results.sort_by_key(|(index, _, _)| *index);
 
     let mut violations = 0;
+    let mut llm_errors = 0;
     for (_, file, reported) in results {
-        for violation in reported? {
-            if !violation.violation {
-                continue;
+        match reported {
+            Ok(reported) => {
+                for violation in reported {
+                    if !violation.violation {
+                        continue;
+                    }
+                    println!(
+                        "{}:{}: {}",
+                        file.display(),
+                        violation.line,
+                        violation.reason
+                    );
+                    violations += 1;
+                }
             }
-            println!(
-                "{}:{}: {}",
-                file.display(),
-                violation.line,
-                violation.reason
-            );
-            violations += 1;
+            Err(err) => {
+                log::error!("{} could not be linted: {err}", file.display());
+                llm_errors += 1;
+            }
         }
     }
 
-    Ok(violations)
+    let mut exit_code = ExitCode::empty();
+    if violations > 0 {
+        exit_code |= ExitCode::VIOLATIONS;
+    }
+    if llm_errors > 0 {
+        exit_code |= ExitCode::LLM_ERRORS;
+    }
+    Ok(exit_code)
 }
 
 async fn eval() -> Result<(), Box<dyn Error + Send + Sync>> {
@@ -114,8 +132,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
     match cli.command {
         Commands::Check { paths } => {
-            if check(paths).await? > 0 {
-                std::process::exit(1);
+            let exit_code = check(paths).await?;
+            if !exit_code.is_empty() {
+                std::process::exit(exit_code.into());
             }
         }
         Commands::Eval => eval().await?,

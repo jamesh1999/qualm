@@ -3,6 +3,19 @@
 This changelog follows the [Common Changelog](https://common-changelog.org/) style guide.
 The project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.4.2 - 2026-12-22
+
+### Added
+
+- Add a `maxTokens` backend setting, which limits the number of output tokens of a completion.
+- Add an `0x2` flag to the exit code which indicates an LLM call failed.
+
+### Changed
+
+- No longer abort the whole lint run when a single LLM call fails. The error is logged instead.
+- Fall back to 8192 output tokens for Anthropic models,
+  instead of rig's limit of 2048 which truncated responses.
+
 ## 0.4.1 - 2026-12-21
 
 ### Changed
