@@ -1,10 +1,10 @@
 use std::error::Error;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use clap::{Parser, Subcommand};
 use qualm::cache::Cache;
-use qualm::files::{collect_tracked_files, config_dir};
+use qualm::files::{collect_tracked_files, config_dir, project_rules_dir, repo_root};
 use qualm::lint::{lint, load_prompts};
 use qualm::llm::Client;
 use qualm::rules::{apply_rules, load_rules};
@@ -28,7 +28,7 @@ enum Commands {
 
 async fn check(paths: Vec<PathBuf>) -> Result<usize, Box<dyn Error + Send + Sync>> {
     let paths = if paths.is_empty() {
-        vec![PathBuf::from(".")]
+        vec![repo_root()]
     } else {
         paths
     };
@@ -36,7 +36,7 @@ async fn check(paths: Vec<PathBuf>) -> Result<usize, Box<dyn Error + Send + Sync
     let settings = Settings::load().await?;
 
     let mut rules = load_rules(&config_dir()?.join("rules")).await;
-    rules.append(&mut load_rules(Path::new("./rules")).await);
+    rules.append(&mut load_rules(&project_rules_dir()).await);
     let prompts = Arc::new(load_prompts(&config_dir()?.join("prompts")).await?);
     let client = Client::from_backend(&settings.backend)?;
     let cache = Arc::new(Cache::open().await?);
@@ -96,7 +96,7 @@ async fn check(paths: Vec<PathBuf>) -> Result<usize, Box<dyn Error + Send + Sync
 }
 
 async fn eval() -> Result<(), Box<dyn Error + Send + Sync>> {
-    let rules = load_rules(Path::new("./rules")).await;
+    let rules = load_rules(&project_rules_dir()).await;
     for rule in rules.values() {
         println!("{}: {}", rule.id, rule.name);
     }

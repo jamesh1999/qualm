@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::env;
 use std::path::{Component, Path, PathBuf};
 
 use globset::Glob;
@@ -8,7 +7,7 @@ use gray_matter::engine::YAML;
 use serde::Deserialize;
 use tokio::fs;
 
-use crate::files::collect_all_files;
+use crate::files::{collect_all_files, repo_root};
 
 /// A lint rule described by a Markdown file with YAML front matter.
 #[derive(Debug, PartialEq, Clone)]
@@ -153,14 +152,13 @@ pub fn apply_rules<'a>(
 
 /// Normalises a collected path so it can be glob matched
 ///
-/// An absolute path under the current directory is made relative to it,
+/// An absolute path under the repository root is made relative to it,
 /// and leading `.` components are dropped.
 fn normalise(path: &Path) -> PathBuf {
-    let path = env::current_dir()
-        .ok()
-        .and_then(|cwd| path.strip_prefix(cwd).ok())
+    let path = path
+        .strip_prefix(repo_root())
         .map(Path::to_path_buf)
-        .unwrap_or_else(|| path.to_path_buf());
+        .unwrap_or_else(|_| path.to_path_buf());
 
     path.components()
         .skip_while(|component| matches!(component, Component::CurDir))

@@ -4,8 +4,9 @@ use std::env;
 use std::path::PathBuf;
 use tokio::fs;
 
+const GIT_DIRECTORY: &str = ".git";
+const PROJECT_QUALM_DIRECTORY: &str = ".qualm";
 const QUALM_DIRECTORY: &str = "qualm";
-
 const QUALMIGNORE_FILE: &str = ".qualmignore";
 
 /// Resolves the XDG cache directory, falling back to `~/.cache` when
@@ -40,6 +41,28 @@ fn xdg_config_dir() -> Result<PathBuf, Box<dyn std::error::Error + Send + Sync>>
 
 pub fn config_dir() -> Result<PathBuf, Box<dyn std::error::Error + Send + Sync>> {
     return Ok(xdg_config_dir()?.join(QUALM_DIRECTORY));
+}
+
+/// Resolves the root of the Git repository containing the current directory
+/// by walking up until a `.git` folder is found.
+///
+/// It falls back to the current directory when not inside a repository.
+pub fn repo_root() -> PathBuf {
+    let root = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+
+    let mut candidate = root.clone();
+    while !candidate.join(GIT_DIRECTORY).is_dir() {
+        match candidate.parent() {
+            Some(parent) => candidate = parent.to_path_buf(),
+            None => return root,
+        }
+    }
+
+    candidate
+}
+
+pub fn project_rules_dir() -> PathBuf {
+    repo_root().join(PROJECT_QUALM_DIRECTORY).join("rules")
 }
 
 /// Recursively collects every file under the given directories,

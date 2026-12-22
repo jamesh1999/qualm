@@ -3,6 +3,14 @@
 This changelog follows the [Common Changelog](https://common-changelog.org/) style guide.
 The project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.4.1 - 2026-12-21
+
+### Changed
+
+- Base the `check` default path and rule glob matching on the repository root
+  rather than the current directory.
+- Read local rules from the `.qualm/rules` directory at the repository root.
+
 ## 0.4.0 - 2026-12-21
 
 ### Added

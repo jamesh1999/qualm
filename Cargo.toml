@@ -1,6 +1,6 @@
 [package]
 name = "qualm"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2024"
 description = "An LLM powered linter for rules which cannot be specified by conventional means"
 license = "MIT"

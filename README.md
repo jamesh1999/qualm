@@ -6,10 +6,10 @@ An LLM powered linter for rules which cannot be specified by conventional means.
 
 Qualm provides two commands:
 
-| Command                  | Description                                                                                                                                                                        |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `qualm check [paths]...` | Checks the given files and directories against the rules, printing each violation found. Defaults to the current directory. Exits with status 1 if there are any, and 0 otherwise. |
-| `qualm eval`             | Placeholder...                                                                                                                                                                     |
+| Command                  | Description                                                                                                                                                                      |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `qualm check [paths]...` | Checks the given files and directories against the rules, printing each violation found. Defaults to the repository root. Exits with status 1 if there are any, and 0 otherwise. |
+| `qualm eval`             | Placeholder...                                                                                                                                                                   |
 
 ## Configuration
 
@@ -61,7 +61,7 @@ Qualm collects the files to check in much the same way Git does:
 
 ### Rules
 
-Lint rules are read from `~/.config/qualm/rules` or a `rules` directory in the current directory.
+Lint rules are read from `~/.config/qualm/rules` or from `.qualm/rules` at the repository root.
 They are Markdown files with a YAML front matter block:
 
 | Field         | Type          | Required | Description                                                                   |
@@ -80,7 +80,7 @@ itself.
 The Markdown body of the file, everything after the front matter block, becomes
 the rule's prompt and is passed to the LLM.
 
-For example, `rules/semantic-line-breaking.md`:
+For example, `.qualm/rules/semantic-line-breaking.md`:
 
 ```markdown
 ---
